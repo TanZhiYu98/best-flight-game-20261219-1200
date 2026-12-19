@@ -132,8 +132,9 @@ function drawHeader(ctx, ui, hits) {
   words(ctx, counts[1], 40, 190, 44, NAVY, 'left', '800', true);
   button(ctx, ui, hits, 1000, 22, 120, 48, 'Help · H', 'help', { size: 20 });
   button(ctx, ui, hits, 1132, 22, 124, 48, ui.muted ? 'Sound off' : 'Sound on', 'mute', { size: 20 });
-  drawPlaneIcon(ctx, PLANES[ui.pick.plane].shape, 1128, 142, 0.46);
-  words(ctx, PLANES[ui.pick.plane].name + ' · ' + PLANES[ui.pick.plane].silhouette, 1128, 192, 17, NAVY, 'center', '700');
+  // icon raised so the tail clears the caption; both centred at 1100 so the longest caption stays inside the 1256 margin
+  drawPlaneIcon(ctx, PLANES[ui.pick.plane].shape, 1100, 126, 0.46);
+  words(ctx, PLANES[ui.pick.plane].name + ' · ' + PLANES[ui.pick.plane].silhouette, 1100, 194, 17, NAVY, 'center', '700');
 }
 
 // ---- the chart ----------------------------------------------------------------------------------------
@@ -324,11 +325,23 @@ function drawManifest(ctx, ui, C, records, hits) {
   ctx.font = '700 22px ' + SANS;
   const goalLines = wrap(ctx, 'Goal · ' + C.goal, w - 44).slice(0, 2);
   goalLines.forEach((l, i) => words(ctx, l, x + 22, 594 + i * 26, 22, NAVY, 'left', '800'));
-  words(ctx, 'Weather ' + (C.route.weather + 1) + ' / ' + WEATHERS.length + ' · ' + wx.name + ' · ' + signed(wx.wind) + ' m/s crosswind', x + 22, 648, 20, NAVY, 'left', '600');
+  // the three detail lines shrink (to 17 px at most) rather than run past the manifest edge
+  fitWords(ctx, 'Weather ' + (C.route.weather + 1) + ' / ' + WEATHERS.length + ' · ' + wx.name + ' · ' + signed(wx.wind) + ' m/s crosswind', x + 22, 648, w - 44);
   const marks = C.marks.map((m) => MARK_KINDS[m.kind].short).join(', ');
-  words(ctx, 'Landmarks ' + C.marks.length + ' of ' + landmarkCount() + ' · ' + marks, x + 22, 672, 20, NAVY, 'left', '600');
-  words(ctx, 'Top ' + Math.round(p.top * 3.6) + ' · stall ' + Math.round(p.stall * 3.6) + ' km/h · agility ' + p.agility.toFixed(2) + ' · burn ' + p.burn.toFixed(2), x + 22, 696, 20, NAVY, 'left', '600');
+  fitWords(ctx, 'Landmarks ' + C.marks.length + ' of ' + landmarkCount() + ' · ' + marks, x + 22, 672, w - 44);
+  fitWords(ctx, 'Top ' + Math.round(p.top * 3.6) + ' · stall ' + Math.round(p.stall * 3.6) + ' km/h · agile ' + p.agility.toFixed(2) + ' · burn ' + p.burn.toFixed(2), x + 22, 696, w - 44);
   button(ctx, ui, hits, x + 24, 708, w - 48, 44, 'FLY · ' + C.route.name, 'fly', { primary: true, size: 28, focus: ui.focus === 4 });
+}
+
+// a 20 px NAVY detail line that steps down one pixel at a time (to 17 px) until it fits maxWidth
+function fitWords(ctx, str, x, y, maxWidth) {
+  let size = 20;
+  ctx.font = '600 ' + size + 'px ' + SANS;
+  while (size > 17 && ctx.measureText(str).width > maxWidth) {
+    size -= 1;
+    ctx.font = '600 ' + size + 'px ' + SANS;
+  }
+  words(ctx, str, x, y, size, NAVY, 'left', '600');
 }
 
 function stepper(ctx, ui, hits, x, y, w, h, glyph, action) {

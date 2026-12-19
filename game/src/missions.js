@@ -66,21 +66,21 @@ export const WEATHERS = [
 
 // Contracts: sites are gate numbers (1-based). win is read by sortie.js; window is the action envelope.
 export const CONTRACTS = [
-  { id: 'ring', name: 'Ring mail', kind: 'ring', need: 9, sites: [], goal: 'Clear 9 of 12 rings, then land', decision: 'Risk the ring centre for bonus, or skip one to line up' },
+  { id: 'ring', name: 'Ring mail', kind: 'ring', need: 9, sites: [], goal: 'Clear 9 of 12 rings, then land', decision: 'Centre rings for bonus, or skip one' },
   { id: 'cargo', name: 'Cargo drop', kind: 'cargo', need: 2, sites: [5, 9], goal: 'Drop mail at depots 5 and 9, then land',
-    decision: 'Space in the last 140 m: low, slow, on the pad', window: { len: 140, lat: 40, hMin: 40, hMax: 85, vMax: 62 }, verb: 'Release' },
-  { id: 'strip', name: 'Short strip', kind: 'strip', need: 0, sites: [], goal: 'Touch within 70 m of the aim bars',
+    decision: 'Low and slow over the depot pad', window: { len: 140, lat: 40, hMin: 40, hMax: 85, vMax: 62 }, verb: 'Release' },
+  { id: 'strip', name: 'Short strip', kind: 'strip', need: 0, sites: [], goal: 'Touch within 70 m of the aim bars, lateral ≤10 m, sink ≤3.2 m/s',
     decision: 'Judge the descent with the aim bars', aimTol: 70, latTol: 10, sinkTol: 3.2, preciseTol: 30 },
-  { id: 'canyon', name: 'Canyon run', kind: 'canyon', need: 3, sites: [], goal: 'Hit 3 of rings 4-7 low and fast, then land',
-    decision: 'Stay under the ceiling between the rock walls', ceiling: 65, minSpeed: 50, span: [4, 7] },
+  { id: 'canyon', name: 'Canyon run', kind: 'canyon', need: 3, sites: [], goal: 'Hit 3 of rings 4-7 at ≤65 m and ≥180 km/h, then land',
+    decision: 'Stay low between the rock walls', ceiling: 65, minSpeed: 50, span: [4, 7] },
   { id: 'rescue', name: 'Sea rescue', kind: 'rescue', need: 2, sites: [4, 8], goal: 'Send a lifeline to rafts 4 and 8, then land',
-    decision: 'Space in the last 140 m: slow and low over the raft', window: { len: 140, lat: 32, hMin: 25, hMax: 55, vMax: 48 }, verb: 'Throw line' },
+    decision: 'Slow and low over the raft', window: { len: 140, lat: 32, hMin: 25, hMax: 55, vMax: 48 }, verb: 'Throw line' },
 ];
 
 export const MODES = [
-  { id: 'dispatch', name: 'Dispatch', blurb: 'Fly the contract, land safe, keep fuel for points' },
-  { id: 'sprint', name: 'Sprint', blurb: '8 rings and a safe landing inside 80 seconds' },
-  { id: 'practice', name: 'Practice', blurb: 'Unlimited fuel, no quota, land safely to finish' },
+  { id: 'dispatch', name: 'Dispatch', blurb: 'Land safe, keep fuel for points' },
+  { id: 'sprint', name: 'Sprint', blurb: '8 rings and a safe landing in 80 s' },
+  { id: 'practice', name: 'Practice', blurb: 'Unlimited fuel, no quota' },
 ];
 
 export function defaultPick() {
@@ -135,6 +135,14 @@ export function nextPick(pick) {
   const contract = pick.contract + 1;
   if (contract < CONTRACTS.length) return { route: pick.route, plane: pick.plane, contract, mode: pick.mode };
   return { route: wrapIndex(pick.route + 1, ROUTES.length), plane: pick.plane, contract: 0, mode: pick.mode };
+}
+
+// compact numeric limits of the two precision contracts, read from the contract numbers so HUD and board never drift.
+// Only Dispatch enforces them (Sprint and Practice have no contract job). Empty for the other contracts.
+export function contractRules(contract) {
+  if (contract.kind === 'canyon') return ['Rings ' + contract.span[0] + '-' + contract.span[1] + ': height ≤' + contract.ceiling + ' m', 'Speed ≥' + Math.round(contract.minSpeed * 3.6) + ' km/h'];
+  if (contract.kind === 'strip') return ['Touch within ' + contract.aimTol + ' m of aim', 'Lateral ≤' + contract.latTol + ' m · sink ≤' + contract.sinkTol.toFixed(1) + ' m/s'];
+  return [];
 }
 
 function goalFor(pick) {

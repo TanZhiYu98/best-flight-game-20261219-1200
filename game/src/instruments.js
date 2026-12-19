@@ -5,6 +5,7 @@
 
 import { finalApproach, landingBand, neutralSink, predictedOffset, LAND_SPEED_MAX } from './flight.js';
 import { sortieAlerts } from './sortie.js';
+import { contractRules } from './missions.js';
 import { project } from './scene.js';
 import { windAt } from './terrain.js';
 
@@ -16,6 +17,7 @@ export function drawInstruments(ctx, S, C, goal) {
   const hazard = chooseHazard(S, C);
   drawGoal(ctx, S, C, goal);
   drawWind(ctx, S, C);
+  drawRules(ctx, S, C);
   drawHeading(ctx, S);
   drawPrimary(ctx, 24, 628, 'Speed km/h', String(Math.round(S.v * 3.6)), S.v * 3.6, 10, speedBand(S, C));
   drawPrimary(ctx, 956, 628, 'Altitude m', String(Math.round(S.h)), S.h, 5, null);
@@ -68,6 +70,29 @@ function drawGoal(ctx, S, C, goal) {
   text(ctx, goal.progress, 40, 84, 24, PALETTE.mint, 'left', false, '600');
   const line = goal.ready || goal.hint ? goal.hint : S.next >= C.gates.length ? 'Aim bars ' + goal.remaining + ' m ahead' : 'Ring ' + (S.next + 1) + ' · ' + goal.remaining + ' m ahead';
   text(ctx, line, 40, 114, 24, goal.ready ? PALETTE.mint : PALETTE.chalk, 'left', false, '600');
+}
+
+// the live numeric limits of Canyon run and Short strip, under the wind panel (Dispatch only: no job in Sprint/Practice).
+// Canyon figures turn mint while the plane is inside the limit; the strip limits stay chalk, the sill shows the live values.
+export function hasRulePanel(S, C) {
+  return S.pick.mode === 0 && contractRules(C.contract).length > 0;
+}
+
+function drawRules(ctx, S, C) {
+  if (!hasRulePanel(S, C)) return;
+  const rules = contractRules(C.contract);
+  panel(ctx, 24, 194, 380, 76);
+  const kind = C.contract.kind;
+  const ok = [kind === 'canyon' && S.h <= C.contract.ceiling, kind === 'canyon' && S.v >= C.contract.minSpeed];
+  rules.forEach((r, i) => {
+    let size = 24;
+    ctx.font = '600 ' + size + 'px ' + SANS;
+    while (size > 17 && ctx.measureText(r).width > 348) {
+      size -= 1;
+      ctx.font = '600 ' + size + 'px ' + SANS;
+    }
+    text(ctx, r, 40, 226 + i * 32, size, ok[i] ? PALETTE.mint : PALETTE.chalk, 'left', false, '600');
+  });
 }
 
 function drawWind(ctx, S, C) {
@@ -182,18 +207,42 @@ function drawSill(ctx, S, C) {
   const dry = S.fuel <= 0 && S.pick.mode !== 2;
   const lowFuel = S.fuel < 20 && S.pick.mode !== 2;
   const fuelText = S.pick.mode === 2 ? 'Fuel ∞' : 'Fuel ' + Math.floor(S.fuel) + '%';
-  text(ctx, fuelText, 44, 780, 24, dry || lowFuel ? PALETTE.amber : PALETTE.chalk, 'left', true, '600');
-  text(ctx, 'Damage ' + Math.round(S.damage) + '%', 244, 780, 24, S.damage >= 50 ? PALETTE.amber : PALETTE.chalk, 'left', true, '600');
-  text(ctx, 'Power ' + Math.round(S.throttle * 100) + '%', 488, 780, 24, PALETTE.chalk, 'left', true, '600');
+  // six fixed columns; every cell is clamped to its own column (and so to the 1232 px panel) by sillText
+  sillText(ctx, fuelText, 44, 170, dry || lowFuel ? PALETTE.amber : PALETTE.chalk);
+  sillText(ctx, 'Damage ' + clampInt(S.damage, 0, 100) + '%', 224, 190, S.damage >= 50 ? PALETTE.amber : PALETTE.chalk);
+  sillText(ctx, 'Power ' + clampInt(S.throttle * 100, 0, 100) + '%', 434, 160, PALETTE.chalk);
   if (finalApproach(S, C) || S.next >= C.gates.length - 1) {
-    const off = Math.round(predictedOffset(S, C));
-    const sink = Math.abs(S.vs);
-    text(ctx, 'Sink ' + sink.toFixed(1) + ' m/s', 724, 780, 24, PALETTE.mint, 'left', true, '600');
-    text(ctx, 'Lateral ' + Math.round(Math.abs(S.x)) + ' m', 964, 780, 24, PALETTE.mint, 'left', true, '600');
-    if (S.next >= C.gates.length) text(ctx, 'Touch ' + (off >= 0 ? '+' : '') + off + ' m', 1114, 780, 24, PALETTE.mint, 'left', true, '600');
+    sillText(ctx, 'Sink ' + Math.min(99.9, Math.abs(S.vs)).toFixed(1) + ' m/s', 614, 190, PALETTE.mint);
+    sillText(ctx, 'Lat ' + clampInt(Math.abs(S.x), 0, 999) + ' m', 824, 130, PALETTE.mint);
+    if (S.next >= C.gates.length) sillText(ctx, 'Touch ' + touchLabel(S, C), 974, 262, PALETTE.mint);
   } else {
-    text(ctx, 'Target sink ' + neutralSink(S, C).toFixed(1) + ' m/s', 724, 780, 24, PALETTE.chalk, 'left', true, '600');
+    sillText(ctx, 'Target sink ' + neutralSink(S, C).toFixed(1) + ' m/s', 614, 330, PALETTE.chalk);
   }
+}
+
+function clampInt(v, lo, hi) {
+  return Math.max(lo, Math.min(hi, Math.round(v)));
+}
+
+// predicted touchdown offset, only once the plane is on the final and actually descending; otherwise a dash.
+// Clamped to ±999 m so a long flat float never prints a wide number.
+function touchLabel(S, C) {
+  if (S.h <= 0 || S.vs > -0.3) return '-- m';
+  const off = Math.round(predictedOffset(S, C));
+  if (off > 999) return '>+999 m';
+  if (off < -999) return '<-999 m';
+  return (off >= 0 ? '+' : '') + off + ' m';
+}
+
+// one sill cell: 24 px mono in a column of `colW` px starting at x; the font shrinks (never below 16 px) until it fits
+function sillText(ctx, str, x, colW, color) {
+  let size = 24;
+  ctx.font = '600 ' + size + 'px ' + MONO;
+  while (size > 16 && ctx.measureText(str).width > colW) {
+    size -= 1;
+    ctx.font = '600 ' + size + 'px ' + MONO;
+  }
+  text(ctx, str, x, 780, size, color, 'left', true, '600');
 }
 
 function drawHazard(ctx, hazard) {
@@ -235,7 +284,7 @@ function drawTargetArrow(ctx, S, C) {
   const inside = p.x > 80 && p.x < 1200 && p.y > 200 && p.y < 620;
   if (inside) return;
   const cx = Math.max(60, Math.min(1220, p.x));
-  const cy = Math.max(210, Math.min(610, p.y));
+  const cy = Math.max(hasRulePanel(S, C) ? 292 : 210, Math.min(610, p.y));
   const a = Math.atan2(p.y - cy, p.x - cx);
   ctx.save();
   ctx.translate(cx, cy);
