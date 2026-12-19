@@ -1,0 +1,6 @@
+[
+  { "name": "1-approach.jpg", "query": "?shot=gull&seed=417" },
+  { "name": "2-atlas.jpg", "query": "?shot=atlas&seed=417" },
+  { "name": "3-rescue.jpg", "query": "?shot=rescue&seed=417" },
+  { "name": "4-home.jpg", "query": "?shot=home&seed=417" }
+]

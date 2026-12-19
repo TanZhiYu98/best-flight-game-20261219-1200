@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="Tidewing Express: thread 144 rings and land six bush planes on twelve island routes. Canvas 2D, keyboard and mouse.">
+<title>Tidewing Express — bush-plane mail on twelve island routes</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b1f2f; overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; }
+  #game { display: block; width: min(100vw, 160vh); height: min(62.5vw, 100vh); background: #102c42; outline: none; touch-action: none; user-select: none; }
+  #game:focus-visible { box-shadow: 0 0 0 4px #64ffdc inset; }
+  .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+</style>
+</head>
+<body>
+<canvas id="game" width="1280" height="800" tabindex="0" role="application" aria-label="Tidewing Express flight game. Arrow keys or A and D bank, up and down climb, W and S set power, space releases, P pauses, H opens help."></canvas>
+<p id="status" class="sr-only" role="status" aria-live="polite">Loading Tidewing Express</p>
+<noscript><p style="color:#f5fbf3;font:20px sans-serif;text-align:center">Tidewing Express needs JavaScript and a canvas-capable desktop browser.</p></noscript>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

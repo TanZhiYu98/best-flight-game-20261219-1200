@@ -1,0 +1,12 @@
+{
+  "name": "tidewing-express",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Tidewing Express: a Canvas 2D bush-plane mail game, static files under game/",
+  "scripts": {
+    "test": "node --test tests/flight.test.js",
+    "serve": "node serve.ts",
+    "build": "node main.ts"
+  }
+}
